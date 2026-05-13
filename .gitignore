@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+backend/venv/
+
+# Personal Data (IMPORTANT: DO NOT REMOVE)
+transcripts/
+backend/user_data/
+*.csv
+*.json
+!package.json
+!eslint.config.js
+!vite.config.js
+
+# Debug and Logs
+backend/debug_*.png
+error_*.png
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
