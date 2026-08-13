@@ -32,8 +32,18 @@ services:
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       MEDIA_SERVER_URL: http://cap-media-server:3456
       MEDIA_SERVER_WEBHOOK_URL: http://cap-web:3000
-    expose:
-      - "3000"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.cap-web.rule=Host(`loom.giorgiognoli.it`)"
+      - "traefik.http.routers.cap-web.entrypoints=websecure"
+      - "traefik.http.routers.cap-web.tls=true"
+      - "traefik.http.routers.cap-web.tls.certresolver=letsencrypt"
+      - "traefik.http.services.cap-web.loadbalancer.server.port=3000"
+      # Redirect HTTP → HTTPS
+      - "traefik.http.routers.cap-web-http.rule=Host(`loom.giorgiognoli.it`)"
+      - "traefik.http.routers.cap-web-http.entrypoints=web"
+      - "traefik.http.routers.cap-web-http.middlewares=redirect-to-https"
+      - "traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
       interval: 30s
@@ -42,7 +52,7 @@ services:
       start_period: 90s
     networks:
       - cap-internal
-      - proxy
+      - traefik-public
 
   cap-media-server:
     container_name: cap-media-server
@@ -94,9 +104,26 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    expose:
-      - "9000"
-      - "9001"
+    labels:
+      - "traefik.enable=true"
+      # S3 API — s3.loom.giorgiognoli.it
+      - "traefik.http.routers.cap-minio.rule=Host(`s3.loom.giorgiognoli.it`)"
+      - "traefik.http.routers.cap-minio.entrypoints=websecure"
+      - "traefik.http.routers.cap-minio.tls=true"
+      - "traefik.http.routers.cap-minio.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.cap-minio.service=cap-minio-svc"
+      - "traefik.http.services.cap-minio-svc.loadbalancer.server.port=9000"
+      # MinIO Console — minio.loom.giorgiognoli.it
+      - "traefik.http.routers.cap-minio-console.rule=Host(`minio.loom.giorgiognoli.it`)"
+      - "traefik.http.routers.cap-minio-console.entrypoints=websecure"
+      - "traefik.http.routers.cap-minio-console.tls=true"
+      - "traefik.http.routers.cap-minio-console.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.cap-minio-console.service=cap-minio-console-svc"
+      - "traefik.http.services.cap-minio-console-svc.loadbalancer.server.port=9001"
+      # Redirect HTTP → HTTPS per s3
+      - "traefik.http.routers.cap-minio-http.rule=Host(`s3.loom.giorgiognoli.it`)"
+      - "traefik.http.routers.cap-minio-http.entrypoints=web"
+      - "traefik.http.routers.cap-minio-http.middlewares=redirect-to-https"
     volumes:
       - cap-minio-data:/data
     healthcheck:
@@ -107,7 +134,7 @@ services:
       start_period: 10s
     networks:
       - cap-internal
-      - proxy
+      - traefik-public
 
   minio-setup:
     container_name: cap-minio-setup
@@ -137,5 +164,5 @@ volumes:
 networks:
   cap-internal:
     driver: bridge
-  proxy:
+  traefik-public:
     external: true
